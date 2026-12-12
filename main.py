@@ -8,7 +8,7 @@ from tables import TablesPanel
 from reservation import ReservationPanel
 from style import *
 
-#edit
+#ed
 class RestaurantTracker:
     def __init__(self):
         self.root=tk.Tk()
