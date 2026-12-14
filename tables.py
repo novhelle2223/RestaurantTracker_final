@@ -132,16 +132,23 @@ class TablesPanel(tk.Frame):
             padx=5, ipady=2
         )
 
-        tk.Entry(
+        # CUSTOMER DROPDOWN
+
+        self.occupant_box = ttk.Combobox(
             controls,
             textvariable=self.occupant_name,
-            bg=ENTRY_COLOR,
-            fg="#321014",
-            relief="flat"
-        ).grid(
-            row=1, column=3, sticky="ew",
-            padx=5, ipady=5
+            state="readonly"
         )
+
+        self.occupant_box.grid(
+            row=1, column=3, sticky="ew",
+            padx=5, ipady=2
+        )
+
+        self.customer_name_by_choice = {}
+        self.customer_choice_by_name = {}
+
+        self.refresh_customer_choices()
 
         # VIP checkbox
 
@@ -195,8 +202,8 @@ class TablesPanel(tk.Frame):
 
         make_label(
             controls,
-            "Enter a customer name for Reserved or Occupied tables. "
-            "Available tables do not need a name.",
+            "Choose a customer from the list for Reserved or Occupied tables. "
+            "Add the customer in Customers first if they are not listed.",
             bg=PANEL_COLOR,
             fg=MUTED_COLOR,
             font=("Georgia", 8, "italic")
@@ -245,10 +252,48 @@ class TablesPanel(tk.Frame):
         self.refresh()
 
     # =====================================
+    # LOAD CUSTOMERS INTO DROPDOWN
+    # =====================================
+
+    def refresh_customer_choices(self):
+        """Load the current Customers records into the table occupant dropdown."""
+
+        customers = self.db.list_customers()
+
+        self.customer_name_by_choice = {}
+        self.customer_choice_by_name = {}
+
+        choices = []
+
+        for customer in customers:
+
+            full_name = (
+                f'{customer["first_name"]} '
+                f'{customer["last_name"]}'
+            ).strip()
+
+            choice = (
+                f'{full_name} '
+                f'(Customer #{customer["customer_id"]})'
+            )
+
+            choices.append(choice)
+
+            self.customer_name_by_choice[choice] = full_name
+
+            self.customer_choice_by_name.setdefault(
+                full_name, choice
+            )
+
+        self.occupant_box["values"] = choices
+
+    # =====================================
     # DISPLAY TABLES
     # =====================================
 
     def refresh(self):
+
+        self.refresh_customer_choices()
 
         for widget in self.map.winfo_children():
             widget.destroy()
@@ -367,8 +412,10 @@ class TablesPanel(tk.Frame):
 
         self.status.set(status)
 
+        saved_name = (record["occupant_name"] or "").strip()
+
         self.occupant_name.set(
-            record["occupant_name"] or ""
+            self.customer_choice_by_name.get(saved_name, "")
         )
 
         self.vip.set(bool(record["is_vip"]))
@@ -401,11 +448,22 @@ class TablesPanel(tk.Frame):
 
         status = self.status.get()
 
-        name = self.occupant_name.get().strip()
+        selected_customer = self.occupant_name.get().strip()
+
+        name = self.customer_name_by_choice.get(
+            selected_customer, ""
+        )
 
         if status in ("Reserved", "Occupied") and not name:
+
+            if not self.customer_name_by_choice:
+                raise ValueError(
+                    "There are no customers to choose from. "
+                    "Add a customer first in the Customers section."
+                )
+
             raise ValueError(
-                f"Please enter the name of the person who "
+                f"Please choose the customer who "
                 f"{status.lower()} this table."
             )
 
@@ -582,4 +640,3 @@ class TablesPanel(tk.Frame):
         self.status.set("Available")
         self.occupant_name.set("")
         self.vip.set(False)
-
